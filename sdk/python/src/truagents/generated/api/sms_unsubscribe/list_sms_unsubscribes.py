@@ -123,7 +123,8 @@ def sync_detailed(
     `updated_at` descending. Treat the endpoint as a change stream: `since` / `until` bound the
     pagination window and `cursor` walks toward older records. Target via `group_id` or `org_slug` (at
     most one; a cursor excludes both), or omit all targeting parameters for the key's default
-    organization. Rate limited to 60 requests per minute per `client_id`.
+    organization. Rate limited to 60 requests per minute per credential, shared across linked
+    organizations. Requires `unsubscribe:read` and an authorized target.
 
     Args:
         group_id (str | Unset):
@@ -178,7 +179,8 @@ def sync(
     `updated_at` descending. Treat the endpoint as a change stream: `since` / `until` bound the
     pagination window and `cursor` walks toward older records. Target via `group_id` or `org_slug` (at
     most one; a cursor excludes both), or omit all targeting parameters for the key's default
-    organization. Rate limited to 60 requests per minute per `client_id`.
+    organization. Rate limited to 60 requests per minute per credential, shared across linked
+    organizations. Requires `unsubscribe:read` and an authorized target.
 
     Args:
         group_id (str | Unset):
@@ -225,7 +227,8 @@ async def asyncio_detailed(
     `updated_at` descending. Treat the endpoint as a change stream: `since` / `until` bound the
     pagination window and `cursor` walks toward older records. Target via `group_id` or `org_slug` (at
     most one; a cursor excludes both), or omit all targeting parameters for the key's default
-    organization. Rate limited to 60 requests per minute per `client_id`.
+    organization. Rate limited to 60 requests per minute per credential, shared across linked
+    organizations. Requires `unsubscribe:read` and an authorized target.
 
     Args:
         group_id (str | Unset):
@@ -278,7 +281,8 @@ async def asyncio(
     `updated_at` descending. Treat the endpoint as a change stream: `since` / `until` bound the
     pagination window and `cursor` walks toward older records. Target via `group_id` or `org_slug` (at
     most one; a cursor excludes both), or omit all targeting parameters for the key's default
-    organization. Rate limited to 60 requests per minute per `client_id`.
+    organization. Rate limited to 60 requests per minute per credential, shared across linked
+    organizations. Requires `unsubscribe:read` and an authorized target.
 
     Args:
         group_id (str | Unset):

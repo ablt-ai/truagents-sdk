@@ -24,11 +24,13 @@ class OAuthClientCredentialsRequest:
             client_id (str | Unset): Opaque client identifier. Required when credentials are not sent via HTTP Basic.
             client_secret (str | Unset): Plaintext client secret (prefixed `tru_cs_`). Required when credentials are not
                 sent via HTTP Basic.
+            scope (str | Unset): Optional subset of client grants (exchange) or the current refresh grant (refresh).
     """
 
     grant_type: OAuthClientCredentialsRequestGrantType
     client_id: str | Unset = UNSET
     client_secret: str | Unset = UNSET
+    scope: str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -37,6 +39,8 @@ class OAuthClientCredentialsRequest:
         client_id = self.client_id
 
         client_secret = self.client_secret
+
+        scope = self.scope
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -49,6 +53,8 @@ class OAuthClientCredentialsRequest:
             field_dict["client_id"] = client_id
         if client_secret is not UNSET:
             field_dict["client_secret"] = client_secret
+        if scope is not UNSET:
+            field_dict["scope"] = scope
 
         return field_dict
 
@@ -61,10 +67,13 @@ class OAuthClientCredentialsRequest:
 
         client_secret = d.pop("client_secret", UNSET)
 
+        scope = d.pop("scope", UNSET)
+
         o_auth_client_credentials_request = cls(
             grant_type=grant_type,
             client_id=client_id,
             client_secret=client_secret,
+            scope=scope,
         )
 
         o_auth_client_credentials_request.additional_properties = d
