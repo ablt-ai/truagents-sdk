@@ -7,6 +7,7 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.o_auth_token_response_token_type import OAuthTokenResponseTokenType
+from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="OAuthTokenResponse")
 
@@ -22,6 +23,7 @@ class OAuthTokenResponse:
         refresh_token (str): Opaque refresh token (prefix `tru_rt_`). Single-use; store atomically. Example:
             tru_rt_<refresh_token>.
         refresh_expires_in (int): Seconds until the refresh token expires. Example: 2592000.
+        scope (str | Unset): Space-separated effective scopes.
     """
 
     access_token: str
@@ -29,6 +31,7 @@ class OAuthTokenResponse:
     expires_in: int
     refresh_token: str
     refresh_expires_in: int
+    scope: str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -42,6 +45,8 @@ class OAuthTokenResponse:
 
         refresh_expires_in = self.refresh_expires_in
 
+        scope = self.scope
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -53,6 +58,8 @@ class OAuthTokenResponse:
                 "refresh_expires_in": refresh_expires_in,
             }
         )
+        if scope is not UNSET:
+            field_dict["scope"] = scope
 
         return field_dict
 
@@ -69,12 +76,15 @@ class OAuthTokenResponse:
 
         refresh_expires_in = d.pop("refresh_expires_in")
 
+        scope = d.pop("scope", UNSET)
+
         o_auth_token_response = cls(
             access_token=access_token,
             token_type=token_type,
             expires_in=expires_in,
             refresh_token=refresh_token,
             refresh_expires_in=refresh_expires_in,
+            scope=scope,
         )
 
         o_auth_token_response.additional_properties = d

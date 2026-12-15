@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import time
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 import httpx
 
@@ -38,6 +39,12 @@ from truagents.generated.api.sms_unsubscribe import (
     remove_sms_unsubscribes,
 )
 from truagents.generated.api.unsubscribe_groups import list_unsubscribe_groups
+from truagents.generated.api.verification import (
+    create_verification_inbound,
+    create_verification_outbound,
+    get_verification_run,
+    list_verification_runs,
+)
 from truagents.generated.api.voice_unsubscribe import (
     add_phone_unsubscribes,
     list_phone_unsubscribes,
@@ -68,10 +75,55 @@ if TYPE_CHECKING:  # pragma: no cover
     from truagents.generated.models.unsubscribe_groups_response import (
         UnsubscribeGroupsResponse,
     )
+    from truagents.generated.models.verification_accepted import VerificationAccepted
+    from truagents.generated.models.verification_inbound_request_type_0 import (
+        VerificationInboundRequestType0,
+    )
+    from truagents.generated.models.verification_inbound_request_type_1 import (
+        VerificationInboundRequestType1,
+    )
+    from truagents.generated.models.verification_inbound_request_type_2 import (
+        VerificationInboundRequestType2,
+    )
+    from truagents.generated.models.verification_inbound_request_type_3 import (
+        VerificationInboundRequestType3,
+    )
+    from truagents.generated.models.verification_outbound_request_type_0 import (
+        VerificationOutboundRequestType0,
+    )
+    from truagents.generated.models.verification_outbound_request_type_1 import (
+        VerificationOutboundRequestType1,
+    )
+    from truagents.generated.models.verification_outbound_request_type_2 import (
+        VerificationOutboundRequestType2,
+    )
+    from truagents.generated.models.verification_outbound_request_type_3 import (
+        VerificationOutboundRequestType3,
+    )
+    from truagents.generated.models.verification_run_failed import VerificationRunFailed
+    from truagents.generated.models.verification_run_list import VerificationRunList
+    from truagents.generated.models.verification_run_pending import VerificationRunPending
+    from truagents.generated.models.verification_run_running import VerificationRunRunning
+    from truagents.generated.models.verification_run_success import VerificationRunSuccess
+
+    VerificationOutboundBody = (
+        VerificationOutboundRequestType0
+        | VerificationOutboundRequestType1
+        | VerificationOutboundRequestType2
+        | VerificationOutboundRequestType3
+    )
+    VerificationInboundBody = (
+        VerificationInboundRequestType0
+        | VerificationInboundRequestType1
+        | VerificationInboundRequestType2
+        | VerificationInboundRequestType3
+    )
+    VerificationRun = VerificationRunPending | VerificationRunRunning | VerificationRunFailed | VerificationRunSuccess
 
 
 USER_AGENT_TEMPLATE = "TruAgents-Python-SDK/{version}"
 _AUTH_HEADER = "Authorization"
+_CLIENT_TOKEN_HEADER = "Token"
 
 
 class _ClientBase:
@@ -79,22 +131,42 @@ class _ClientBase:
 
     def __init__(
         self,
-        client_id: str,
-        client_secret: str,
+        client_id: str | None = None,
+        client_secret: str | None = None,
         *,
+        client_token: str | None = None,
         base_url: str = "https://api.truagents.com",
         timeout: float = 30.0,
         retry: RetryPolicy = DEFAULT_RETRY_POLICY,
         hooks: Hooks | None = None,
         token_manager: TokenManager | None = None,
     ) -> None:
+        oauth_args = client_id is not None or client_secret is not None or token_manager is not None
+        if client_token is not None and oauth_args:
+            raise ValueError("Pass client_token or OAuth credentials, not both.")
+        if client_token is not None and not client_token.strip():
+            raise ValueError("client_token is empty.")
+        if client_token is None and token_manager is None and (not client_id or not client_secret):
+            raise ValueError("Pass client_id and client_secret, or client_token.")
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._retry = retry
         self._hooks = hooks or Hooks()
+        self._client_token = client_token
+        if client_token is not None:
+            self._token_manager = None
+            self._authenticated = AuthenticatedClient(
+                base_url=self._base_url,
+                token=client_token,
+                prefix="",
+                auth_header_name=_CLIENT_TOKEN_HEADER,
+                timeout=httpx.Timeout(timeout),
+                headers={"User-Agent": self.user_agent},
+            )
+            return
         self._token_manager = token_manager or TokenManager(
-            client_id=client_id,
-            client_secret=client_secret,
+            client_id=client_id or "",
+            client_secret=client_secret or "",
             base_url=self._base_url,
             timeout=timeout,
             hooks=self._hooks,
@@ -111,13 +183,14 @@ class _ClientBase:
         return USER_AGENT_TEMPLATE.format(version=__version__)
 
     def _request_snapshot(self, method_name: str, token: str) -> Request:
+        if self._client_token is not None:
+            credential = {_CLIENT_TOKEN_HEADER: f"{token[:12]}..." if token else "***"}
+        else:
+            credential = {_AUTH_HEADER: f"Bearer {token[:12]}..." if token else "Bearer <none>"}
         return Request(
             method=method_name,
             url=self._base_url,
-            headers={
-                "User-Agent": self.user_agent,
-                _AUTH_HEADER: f"Bearer {token[:12]}..." if token else "Bearer <none>",
-            },
+            headers={"User-Agent": self.user_agent, **credential},
             body=None,
         )
 
@@ -138,9 +211,14 @@ class _ClientBase:
             content=response.content,
         )
 
+    def _credential_header(self, token: str) -> tuple[str, str]:
+        if self._client_token is not None:
+            return _CLIENT_TOKEN_HEADER, token
+        return _AUTH_HEADER, f"Bearer {token}"
+
 
 class Client(_ClientBase):
-    """Synchronous client for the TruAgents Unsubscribe API."""
+    """Synchronous client for the TruAgents public API."""
 
     def list_unsubscribe_groups(self, **params: Any) -> UnsubscribeGroupsResponse:
         return self._call_resource_sync(
@@ -202,11 +280,37 @@ class Client(_ClientBase):
             lambda client: remove_phone_unsubscribes.sync_detailed(client=client, body=batch),
         )
 
+    def create_verification_outbound(self, body: VerificationOutboundBody) -> VerificationAccepted:
+        return self._call_resource_sync(
+            "create_verification_outbound",
+            lambda client: create_verification_outbound.sync_detailed(client=client, body=body),
+        )
+
+    def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
+        return self._call_resource_sync(
+            "create_verification_inbound",
+            lambda client: create_verification_inbound.sync_detailed(client=client, body=body),
+        )
+
+    def list_verification_runs(self, **params: Any) -> VerificationRunList:
+        return self._call_resource_sync(
+            "list_verification_runs",
+            lambda client: list_verification_runs.sync_detailed(client=client, **params),
+        )
+
+    def get_verification_run(self, run_id: str | UUID, **params: Any) -> VerificationRun:
+        parsed_id = run_id if isinstance(run_id, UUID) else UUID(run_id)
+        return self._call_resource_sync(
+            "get_verification_run",
+            lambda client: get_verification_run.sync_detailed(parsed_id, client=client, **params),
+        )
+
     def close(self) -> None:
         httpx_client = self._authenticated._client
         if httpx_client is not None:
             httpx_client.close()
-        self._token_manager.close()
+        if self._token_manager is not None:
+            self._token_manager.close()
 
     def __enter__(self) -> Client:
         return self
@@ -218,8 +322,8 @@ class Client(_ClientBase):
         attempt = 0
         while True:
             attempt += 1
-            token = self._token_manager.get_access_token()
-            self._inject_bearer_sync(token)
+            token = self._access_token_sync()
+            self._inject_credential_sync(token)
             snapshot = self._request_snapshot(method_name, token)
             self._hooks.emit_request(snapshot)
             start = time.time()
@@ -242,15 +346,22 @@ class Client(_ClientBase):
                 raise err
             time.sleep(self._retry.next_delay(err, attempt))
 
-    def _inject_bearer_sync(self, token: str) -> None:
-        header_value = f"Bearer {token}"
+    def _access_token_sync(self) -> str:
+        if self._client_token is not None:
+            return self._client_token
+        if self._token_manager is None:
+            raise ValueError("OAuth client has no token manager.")
+        return self._token_manager.get_access_token()
+
+    def _inject_credential_sync(self, token: str) -> None:
+        header_name, header_value = self._credential_header(token)
         client = self._authenticated.get_httpx_client()
-        client.headers[_AUTH_HEADER] = header_value
-        self._authenticated._headers[_AUTH_HEADER] = header_value
+        client.headers[header_name] = header_value
+        self._authenticated._headers[header_name] = header_value
 
 
 class AsyncClient(_ClientBase):
-    """Asynchronous client for the TruAgents Unsubscribe API."""
+    """Asynchronous client for the TruAgents public API."""
 
     async def list_unsubscribe_groups(self, **params: Any) -> UnsubscribeGroupsResponse:
         return await self._call_resource_async(
@@ -312,11 +423,37 @@ class AsyncClient(_ClientBase):
             lambda client: remove_phone_unsubscribes.asyncio_detailed(client=client, body=batch),
         )
 
+    async def create_verification_outbound(self, body: VerificationOutboundBody) -> VerificationAccepted:
+        return await self._call_resource_async(
+            "create_verification_outbound",
+            lambda client: create_verification_outbound.asyncio_detailed(client=client, body=body),
+        )
+
+    async def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
+        return await self._call_resource_async(
+            "create_verification_inbound",
+            lambda client: create_verification_inbound.asyncio_detailed(client=client, body=body),
+        )
+
+    async def list_verification_runs(self, **params: Any) -> VerificationRunList:
+        return await self._call_resource_async(
+            "list_verification_runs",
+            lambda client: list_verification_runs.asyncio_detailed(client=client, **params),
+        )
+
+    async def get_verification_run(self, run_id: str | UUID, **params: Any) -> VerificationRun:
+        parsed_id = run_id if isinstance(run_id, UUID) else UUID(run_id)
+        return await self._call_resource_async(
+            "get_verification_run",
+            lambda client: get_verification_run.asyncio_detailed(parsed_id, client=client, **params),
+        )
+
     async def aclose(self) -> None:
         httpx_client = self._authenticated._async_client
         if httpx_client is not None:
             await httpx_client.aclose()
-        await self._token_manager.aclose()
+        if self._token_manager is not None:
+            await self._token_manager.aclose()
 
     async def __aenter__(self) -> AsyncClient:
         return self
@@ -328,8 +465,8 @@ class AsyncClient(_ClientBase):
         attempt = 0
         while True:
             attempt += 1
-            token = await self._token_manager.get_access_token_async()
-            self._inject_bearer_async(token)
+            token = await self._access_token_async()
+            self._inject_credential_async(token)
             snapshot = self._request_snapshot(method_name, token)
             self._hooks.emit_request(snapshot)
             start = time.time()
@@ -352,8 +489,15 @@ class AsyncClient(_ClientBase):
                 raise err
             await asyncio.sleep(self._retry.next_delay(err, attempt))
 
-    def _inject_bearer_async(self, token: str) -> None:
-        header_value = f"Bearer {token}"
+    async def _access_token_async(self) -> str:
+        if self._client_token is not None:
+            return self._client_token
+        if self._token_manager is None:
+            raise ValueError("OAuth client has no token manager.")
+        return await self._token_manager.get_access_token_async()
+
+    def _inject_credential_async(self, token: str) -> None:
+        header_name, header_value = self._credential_header(token)
         client = self._authenticated.get_async_httpx_client()
-        client.headers[_AUTH_HEADER] = header_value
-        self._authenticated._headers[_AUTH_HEADER] = header_value
+        client.headers[header_name] = header_value
+        self._authenticated._headers[header_name] = header_value

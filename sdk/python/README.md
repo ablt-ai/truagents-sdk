@@ -1,12 +1,12 @@
-# truagents — Python SDK for the TruAgents Unsubscribe API
+# truagents — Python SDK for the TruAgents public API
 
 [![PyPI version](https://img.shields.io/pypi/v/truagents.svg)](https://pypi.org/project/truagents/)
 [![Python versions](https://img.shields.io/pypi/pyversions/truagents.svg)](https://pypi.org/project/truagents/)
 [![CI](https://github.com/ablt-ai/truagents-sdk/actions/workflows/contract-python.yml/badge.svg)](https://github.com/ablt-ai/truagents-sdk/actions/workflows/contract-python.yml)
 
-Official Python SDK for the [TruAgents Unsubscribe API](https://docs.truagents.com).
-Handles OAuth token acquisition and refresh, retries, rate limiting, and
-observability so you can focus on the business logic.
+Official Python SDK for the [TruAgents public API](https://docs.truagents.com).
+Handles Client tokens and OAuth, retries, rate limiting, and observability so
+you can focus on the business logic.
 
 ## Install
 
@@ -81,7 +81,18 @@ shape via `add_sms_unsubscribes` / `remove_sms_unsubscribes` and
 
 ## Authentication
 
-`TokenManager` (owned by the client) mints an access token via
+Pass one credential. A Client token is sent on every call in the `Token` header.
+There is no exchange or refresh:
+
+```python
+from truagents import Client
+
+with Client(client_token="tru_ct_<client_token>") as client:
+    resp = client.list_email_unsubscribes()
+```
+
+An OAuth API key is exchanged for a bearer access token. `TokenManager` (owned
+by the client) mints an access token via
 `client_credentials` on the first request and refreshes it via `refresh_token`
 `refresh_threshold_seconds` before the server-side expiry (default: 60s).
 Concurrent callers are de-duplicated: a thundering herd of sync threads or
@@ -95,6 +106,43 @@ family revoke), the manager transparently drops it and re-mints via
 auto-remedied.** It signals that your credentials were revoked externally and
 you need to investigate. This is a deliberate design decision — silently
 re-minting on 401 would mask real revocations.
+
+## Verification
+
+Create a run, then read it. `202` returns only the run id and `status`
+`pending`. Generation finishes after that response. These calls do not send
+email or SMS.
+
+```python
+from truagents import Client
+from truagents.generated.models.verification_email_outbound_case import (
+    VerificationEmailOutboundCase,
+)
+from truagents.generated.models.verification_outbound_request_type_0 import (
+    VerificationOutboundRequestType0,
+)
+from truagents.generated.models.verification_outbound_request_type_0_channel import (
+    VerificationOutboundRequestType0Channel,
+)
+
+with Client(client_id="...", client_secret="...") as client:
+    created = client.create_verification_outbound(
+        VerificationOutboundRequestType0(
+            channel=VerificationOutboundRequestType0Channel.EMAIL,
+            instructions=["Write a short introduction."],
+            cases=[
+                VerificationEmailOutboundCase(
+                    name="Avery Chen",
+                    email="avery.chen@example.com",
+                )
+            ],
+        )
+    )
+    run = client.get_verification_run(str(created.id))
+```
+
+`create_verification_inbound` takes an inbound request. `list_verification_runs`
+returns run metadata. The same four methods exist on `AsyncClient`.
 
 ## Retries + rate limiting
 

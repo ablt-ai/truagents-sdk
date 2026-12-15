@@ -123,7 +123,8 @@ def sync_detailed(
     The URL verb supplies the direction; request bodies carry no direction field. The batch is all-or-
     nothing: validated as a whole before anything is written; any invalid item returns `400
     invalid_item` with zero rows persisted. Target via `group_id` or `org_slug` (at most one), or omit
-    both for the key's default organization. Rate limited to 60 requests per minute per `client_id`.
+    both for the key's default organization. Rate limited to 60 requests per minute per credential,
+    shared across linked organizations. Requires `unsubscribe:write` and an authorized target.
 
     Args:
         body (PhoneUnsubscribeBatchRequest):  Example: {'org_slug': 'acme-corp', 'items':
@@ -166,7 +167,8 @@ def sync(
     The URL verb supplies the direction; request bodies carry no direction field. The batch is all-or-
     nothing: validated as a whole before anything is written; any invalid item returns `400
     invalid_item` with zero rows persisted. Target via `group_id` or `org_slug` (at most one), or omit
-    both for the key's default organization. Rate limited to 60 requests per minute per `client_id`.
+    both for the key's default organization. Rate limited to 60 requests per minute per credential,
+    shared across linked organizations. Requires `unsubscribe:write` and an authorized target.
 
     Args:
         body (PhoneUnsubscribeBatchRequest):  Example: {'org_slug': 'acme-corp', 'items':
@@ -203,7 +205,8 @@ async def asyncio_detailed(
     The URL verb supplies the direction; request bodies carry no direction field. The batch is all-or-
     nothing: validated as a whole before anything is written; any invalid item returns `400
     invalid_item` with zero rows persisted. Target via `group_id` or `org_slug` (at most one), or omit
-    both for the key's default organization. Rate limited to 60 requests per minute per `client_id`.
+    both for the key's default organization. Rate limited to 60 requests per minute per credential,
+    shared across linked organizations. Requires `unsubscribe:write` and an authorized target.
 
     Args:
         body (PhoneUnsubscribeBatchRequest):  Example: {'org_slug': 'acme-corp', 'items':
@@ -244,7 +247,8 @@ async def asyncio(
     The URL verb supplies the direction; request bodies carry no direction field. The batch is all-or-
     nothing: validated as a whole before anything is written; any invalid item returns `400
     invalid_item` with zero rows persisted. Target via `group_id` or `org_slug` (at most one), or omit
-    both for the key's default organization. Rate limited to 60 requests per minute per `client_id`.
+    both for the key's default organization. Rate limited to 60 requests per minute per credential,
+    shared across linked organizations. Requires `unsubscribe:write` and an authorized target.
 
     Args:
         body (PhoneUnsubscribeBatchRequest):  Example: {'org_slug': 'acme-corp', 'items':

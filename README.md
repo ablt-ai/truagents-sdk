@@ -1,6 +1,6 @@
 # TruAgents SDK
 
-Official open-source SDKs for the [TruAgents Unsubscribe API](https://docs.truagents.com).
+Official open-source SDKs for the [TruAgents public API](https://docs.truagents.com).
 
 This repository is a **monorepo** hosting client libraries in multiple
 languages. All SDKs are generated from the same public OpenAPI spec at

@@ -1,4 +1,4 @@
-"""A client library for accessing TruAgents Unsubscribe API"""
+"""A client library for accessing TruAgents public API"""
 
 from .client import AuthenticatedClient, Client
 

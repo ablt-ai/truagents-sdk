@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 from ..models.o_auth_refresh_token_request_grant_type import (
     OAuthRefreshTokenRequestGrantType,
 )
+from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="OAuthRefreshTokenRequest")
 
@@ -21,16 +22,20 @@ class OAuthRefreshTokenRequest:
         Attributes:
             grant_type (OAuthRefreshTokenRequestGrantType):
             refresh_token (str): The most recent refresh token issued for this `client_id`.
+            scope (str | Unset): Optional subset of client grants (exchange) or the current refresh grant (refresh).
     """
 
     grant_type: OAuthRefreshTokenRequestGrantType
     refresh_token: str
+    scope: str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         grant_type = self.grant_type.value
 
         refresh_token = self.refresh_token
+
+        scope = self.scope
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -40,6 +45,8 @@ class OAuthRefreshTokenRequest:
                 "refresh_token": refresh_token,
             }
         )
+        if scope is not UNSET:
+            field_dict["scope"] = scope
 
         return field_dict
 
@@ -50,9 +57,12 @@ class OAuthRefreshTokenRequest:
 
         refresh_token = d.pop("refresh_token")
 
+        scope = d.pop("scope", UNSET)
+
         o_auth_refresh_token_request = cls(
             grant_type=grant_type,
             refresh_token=refresh_token,
+            scope=scope,
         )
 
         o_auth_refresh_token_request.additional_properties = d
