@@ -16,6 +16,19 @@ from truagents.generated.models.phone_unsubscribe_batch_request import (
     PhoneUnsubscribeBatchRequest,
 )
 from truagents.generated.models.phone_unsubscribe_item import PhoneUnsubscribeItem
+from truagents.generated.models.verification_email_initial_case import VerificationEmailInitialCase
+from truagents.generated.models.verification_email_outbound_case import VerificationEmailOutboundCase
+from truagents.generated.models.verification_email_received import VerificationEmailReceived
+from truagents.generated.models.verification_email_received_channel import VerificationEmailReceivedChannel
+from truagents.generated.models.verification_email_received_type import VerificationEmailReceivedType
+from truagents.generated.models.verification_inbound_request_type_0 import VerificationInboundRequestType0
+from truagents.generated.models.verification_inbound_request_type_0_channel import (
+    VerificationInboundRequestType0Channel,
+)
+from truagents.generated.models.verification_outbound_request_type_0 import VerificationOutboundRequestType0
+from truagents.generated.models.verification_outbound_request_type_0_channel import (
+    VerificationOutboundRequestType0Channel,
+)
 from truagents.observability import Hooks, Request, Response
 from truagents.retry import DEFAULT_RETRY_POLICY, RetryPolicy
 
@@ -176,6 +189,7 @@ class TestSyncHooks:
         api_method_events = [r for r in api_requests if r.method == "list_email_unsubscribes"]
         api_response_events = [r for r in api_responses if r[0].status_code == 200]
         assert len(api_method_events) == 1
+        assert api_method_events[0].headers["Authorization"] == "<redacted>"
         assert len(api_response_events) >= 1
 
     @respx.mock
@@ -389,3 +403,151 @@ class TestTransportErrorRetry:
                 with pytest.raises(errors.NetworkError):
                     client.list_email_unsubscribes()
         assert api.call_count == DEFAULT_RETRY_POLICY.max_attempts
+
+
+_RUN_ID = "7c2d1b3f-5e40-4b22-8d31-2f6e8b9cad12"
+
+
+def _outbound_body() -> VerificationOutboundRequestType0:
+    return VerificationOutboundRequestType0(
+        channel=VerificationOutboundRequestType0Channel.EMAIL,
+        instructions=["Write a short introduction."],
+        cases=[VerificationEmailOutboundCase(name="Avery Chen", email="avery.chen@example.com")],
+    )
+
+
+def _inbound_body() -> VerificationInboundRequestType0:
+    return VerificationInboundRequestType0(
+        channel=VerificationInboundRequestType0Channel.EMAIL,
+        campaign_id="campaign_example",
+        instructions=["Reply helpfully."],
+        cases=[
+            VerificationEmailInitialCase(
+                name="Avery Chen",
+                email="avery.chen@example.com",
+                received=VerificationEmailReceived(
+                    id="msg_in",
+                    timestamp="2026-03-03T15:04:05Z",
+                    channel=VerificationEmailReceivedChannel.EMAIL,
+                    type_=VerificationEmailReceivedType.INBOUND,
+                    content="Thursday works.",
+                ),
+            )
+        ],
+    )
+
+
+class TestVerification:
+    @respx.mock
+    def test_create_outbound_returns_pending_id(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body("SECRET-TOKEN")))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/outbound").mock(
+            return_value=httpx.Response(202, json={"id": _RUN_ID, "status": "pending"})
+        )
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            result = client.create_verification_outbound(_outbound_body())
+        assert api.called
+        assert str(result.id) == _RUN_ID
+        assert result.status == "pending"
+        assert api.calls[0].request.headers["Authorization"] == "Bearer SECRET-TOKEN"
+
+    @respx.mock
+    async def test_create_inbound_returns_pending_id(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/inbound").mock(
+            return_value=httpx.Response(202, json={"id": _RUN_ID, "status": "pending"})
+        )
+        async with AsyncClient("cid", "sec", base_url=BASE_URL) as client:
+            result = await client.create_verification_inbound(_inbound_body())
+        assert api.called
+        assert str(result.id) == _RUN_ID
+
+    @respx.mock
+    def test_list_runs(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.get(f"{BASE_URL}/api/v1/verification/runs").mock(
+            return_value=httpx.Response(200, json={"runs": []})
+        )
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            result = client.list_verification_runs()
+        assert api.called
+        assert result.runs == []
+
+    @respx.mock
+    def test_get_run_pending(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.get(f"{BASE_URL}/api/v1/verification/runs/{_RUN_ID}").mock(
+            return_value=httpx.Response(200, json={"status": "pending"})
+        )
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            result = client.get_verification_run(_RUN_ID)
+        assert api.called
+        assert result.status == "pending"
+
+    @respx.mock
+    def test_create_does_not_retry_transport_errors(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/outbound").mock(side_effect=httpx.ConnectError("reset"))
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            with pytest.raises(errors.NetworkError):
+                client.create_verification_outbound(_outbound_body())
+        assert api.call_count == 1
+
+    @respx.mock
+    def test_create_does_not_retry_server_error(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/outbound").mock(
+            return_value=httpx.Response(500, json={"error": "server_error"})
+        )
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            with pytest.raises(errors.ServerError):
+                client.create_verification_outbound(_outbound_body())
+        assert api.call_count == 1
+
+    @respx.mock
+    def test_list_retries_transport_errors(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.get(f"{BASE_URL}/api/v1/verification/runs").mock(
+            side_effect=[
+                httpx.ConnectError("reset"),
+                httpx.Response(200, json={"runs": []}),
+            ]
+        )
+        with patch("truagents.client.time.sleep"):
+            with Client("cid", "sec", base_url=BASE_URL) as client:
+                result = client.list_verification_runs()
+        assert api.call_count == 2
+        assert result.runs == []
+
+
+class TestClientToken:
+    @respx.mock
+    def test_sends_token_header_and_skips_oauth(self):
+        api = respx.get(f"{BASE_URL}/api/v1/unsubscribe/email").mock(
+            return_value=httpx.Response(200, json=_list_email_body())
+        )
+        seen: list[Request] = []
+        hooks = Hooks(on_request=seen.append)
+        with Client(client_token="tru_ct_secret_value", base_url=BASE_URL, hooks=hooks) as client:
+            client.list_email_unsubscribes()
+        assert api.calls[0].request.headers["Token"] == "tru_ct_secret_value"
+        assert "Authorization" not in api.calls[0].request.headers
+        assert seen[0].headers["Token"] == "<redacted>"
+
+    @respx.mock
+    async def test_async_sends_token_header(self):
+        api = respx.get(f"{BASE_URL}/api/v1/verification/runs").mock(
+            return_value=httpx.Response(200, json={"runs": []})
+        )
+        async with AsyncClient(client_token="tru_ct_secret_value", base_url=BASE_URL) as client:
+            result = await client.list_verification_runs()
+        assert api.calls[0].request.headers["Token"] == "tru_ct_secret_value"
+        assert result.runs == []
+
+    def test_rejects_mixed_credentials(self):
+        with pytest.raises(ValueError):
+            Client("cid", "sec", client_token="tru_ct_secret_value")
+
+    def test_rejects_missing_credentials(self):
+        with pytest.raises(ValueError):
+            Client()

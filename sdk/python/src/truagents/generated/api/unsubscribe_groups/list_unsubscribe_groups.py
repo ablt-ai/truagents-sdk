@@ -65,7 +65,8 @@ def sync_detailed(
     organization plus groups any authorized organization uses on some channel. Cross-organization
     isolation applies: `owner` is `null` when the owning organization is outside the authorized set, and
     `used_by` lists only authorized organizations. Not paginated. Rate limited to 60 requests per minute
-    per `client_id`.
+    per credential, shared across linked organizations. Requires `unsubscribe:read` and an authorized
+    target.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -94,7 +95,8 @@ def sync(
     organization plus groups any authorized organization uses on some channel. Cross-organization
     isolation applies: `owner` is `null` when the owning organization is outside the authorized set, and
     `used_by` lists only authorized organizations. Not paginated. Rate limited to 60 requests per minute
-    per `client_id`.
+    per credential, shared across linked organizations. Requires `unsubscribe:read` and an authorized
+    target.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -119,7 +121,8 @@ async def asyncio_detailed(
     organization plus groups any authorized organization uses on some channel. Cross-organization
     isolation applies: `owner` is `null` when the owning organization is outside the authorized set, and
     `used_by` lists only authorized organizations. Not paginated. Rate limited to 60 requests per minute
-    per `client_id`.
+    per credential, shared across linked organizations. Requires `unsubscribe:read` and an authorized
+    target.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -146,7 +149,8 @@ async def asyncio(
     organization plus groups any authorized organization uses on some channel. Cross-organization
     isolation applies: `owner` is `null` when the owning organization is outside the authorized set, and
     `used_by` lists only authorized organizations. Not paginated. Rate limited to 60 requests per minute
-    per `client_id`.
+    per credential, shared across linked organizations. Requires `unsubscribe:read` and an authorized
+    target.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
