@@ -189,6 +189,7 @@ class TestSyncHooks:
         api_method_events = [r for r in api_requests if r.method == "list_email_unsubscribes"]
         api_response_events = [r for r in api_responses if r[0].status_code == 200]
         assert len(api_method_events) == 1
+        assert api_method_events[0].headers["Authorization"] == "<redacted>"
         assert len(api_response_events) >= 1
 
     @respx.mock
@@ -483,6 +484,30 @@ class TestVerification:
         assert api.called
         assert result.status == "pending"
 
+    @respx.mock
+    def test_create_does_not_retry_transport_errors(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/outbound").mock(side_effect=httpx.ConnectError("reset"))
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            with pytest.raises(errors.NetworkError):
+                client.create_verification_outbound(_outbound_body())
+        assert api.call_count == 1
+
+    @respx.mock
+    def test_list_retries_transport_errors(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.get(f"{BASE_URL}/api/v1/verification/runs").mock(
+            side_effect=[
+                httpx.ConnectError("reset"),
+                httpx.Response(200, json={"runs": []}),
+            ]
+        )
+        with patch("truagents.client.time.sleep"):
+            with Client("cid", "sec", base_url=BASE_URL) as client:
+                result = client.list_verification_runs()
+        assert api.call_count == 2
+        assert result.runs == []
+
 
 class TestClientToken:
     @respx.mock
@@ -496,7 +521,7 @@ class TestClientToken:
             client.list_email_unsubscribes()
         assert api.calls[0].request.headers["Token"] == "tru_ct_secret_value"
         assert "Authorization" not in api.calls[0].request.headers
-        assert seen[0].headers["Token"] == "tru_ct_secre..."
+        assert seen[0].headers["Token"] == "<redacted>"
 
     @respx.mock
     async def test_async_sends_token_header(self):

@@ -150,7 +150,7 @@ Every request goes through a shared `RetryPolicy`:
 
 | Failure                          | Retry?                                    |
 |----------------------------------|-------------------------------------------|
-| `NetworkError`                   | Yes — up to `max_attempts` with exp. back-off |
+| `NetworkError`                   | Yes, except `create_verification_outbound` and `create_verification_inbound`. A repeated create is a new run. |
 | `ServerError` (5xx)              | Yes — up to `max_attempts` with exp. back-off |
 | `RateLimited` (HTTP 429)         | Yes — honours `Retry-After` (capped at 60s) |
 | `InvalidRequest` (HTTP 400)      | No                                        |

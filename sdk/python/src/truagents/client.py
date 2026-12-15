@@ -124,6 +124,7 @@ if TYPE_CHECKING:  # pragma: no cover
 USER_AGENT_TEMPLATE = "TruAgents-Python-SDK/{version}"
 _AUTH_HEADER = "Authorization"
 _CLIENT_TOKEN_HEADER = "Token"
+_REDACTED_CREDENTIAL = "<redacted>"
 
 
 class _ClientBase:
@@ -182,11 +183,11 @@ class _ClientBase:
     def user_agent(self) -> str:
         return USER_AGENT_TEMPLATE.format(version=__version__)
 
-    def _request_snapshot(self, method_name: str, token: str) -> Request:
+    def _request_snapshot(self, method_name: str) -> Request:
         if self._client_token is not None:
-            credential = {_CLIENT_TOKEN_HEADER: f"{token[:12]}..." if token else "***"}
+            credential = {_CLIENT_TOKEN_HEADER: _REDACTED_CREDENTIAL}
         else:
-            credential = {_AUTH_HEADER: f"Bearer {token[:12]}..." if token else "Bearer <none>"}
+            credential = {_AUTH_HEADER: _REDACTED_CREDENTIAL}
         return Request(
             method=method_name,
             url=self._base_url,
@@ -284,12 +285,14 @@ class Client(_ClientBase):
         return self._call_resource_sync(
             "create_verification_outbound",
             lambda client: create_verification_outbound.sync_detailed(client=client, body=body),
+            retry_transport=False,
         )
 
     def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
         return self._call_resource_sync(
             "create_verification_inbound",
             lambda client: create_verification_inbound.sync_detailed(client=client, body=body),
+            retry_transport=False,
         )
 
     def list_verification_runs(self, **params: Any) -> VerificationRunList:
@@ -318,13 +321,13 @@ class Client(_ClientBase):
     def __exit__(self, *exc: Any) -> None:
         self.close()
 
-    def _call_resource_sync(self, method_name: str, invoke: Any) -> Any:
+    def _call_resource_sync(self, method_name: str, invoke: Any, *, retry_transport: bool = True) -> Any:
         attempt = 0
         while True:
             attempt += 1
             token = self._access_token_sync()
             self._inject_credential_sync(token)
-            snapshot = self._request_snapshot(method_name, token)
+            snapshot = self._request_snapshot(method_name)
             self._hooks.emit_request(snapshot)
             start = time.time()
             try:
@@ -332,7 +335,7 @@ class Client(_ClientBase):
             except httpx.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
-                if not self._retry.should_retry(err, attempt):
+                if not retry_transport or not self._retry.should_retry(err, attempt):
                     raise err from exc
                 time.sleep(self._retry.next_delay(err, attempt))
                 continue
@@ -427,12 +430,14 @@ class AsyncClient(_ClientBase):
         return await self._call_resource_async(
             "create_verification_outbound",
             lambda client: create_verification_outbound.asyncio_detailed(client=client, body=body),
+            retry_transport=False,
         )
 
     async def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
         return await self._call_resource_async(
             "create_verification_inbound",
             lambda client: create_verification_inbound.asyncio_detailed(client=client, body=body),
+            retry_transport=False,
         )
 
     async def list_verification_runs(self, **params: Any) -> VerificationRunList:
@@ -461,13 +466,13 @@ class AsyncClient(_ClientBase):
     async def __aexit__(self, *exc: Any) -> None:
         await self.aclose()
 
-    async def _call_resource_async(self, method_name: str, invoke: Any) -> Any:
+    async def _call_resource_async(self, method_name: str, invoke: Any, *, retry_transport: bool = True) -> Any:
         attempt = 0
         while True:
             attempt += 1
             token = await self._access_token_async()
             self._inject_credential_async(token)
-            snapshot = self._request_snapshot(method_name, token)
+            snapshot = self._request_snapshot(method_name)
             self._hooks.emit_request(snapshot)
             start = time.time()
             try:
@@ -475,7 +480,7 @@ class AsyncClient(_ClientBase):
             except httpx.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
-                if not self._retry.should_retry(err, attempt):
+                if not retry_transport or not self._retry.should_retry(err, attempt):
                     raise err from exc
                 await asyncio.sleep(self._retry.next_delay(err, attempt))
                 continue
