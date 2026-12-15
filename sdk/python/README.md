@@ -150,9 +150,9 @@ Every request goes through a shared `RetryPolicy`:
 
 | Failure                          | Retry?                                    |
 |----------------------------------|-------------------------------------------|
-| `NetworkError`                   | Yes, except `create_verification_outbound` and `create_verification_inbound`. A repeated create is a new run. |
-| `ServerError` (5xx)              | Yes — up to `max_attempts` with exp. back-off |
-| `RateLimited` (HTTP 429)         | Yes — honours `Retry-After` (capped at 60s) |
+| `NetworkError`                   | Yes, except the two verification creates. A repeated create is a new run. |
+| `ServerError` (5xx)              | Yes, except the two verification creates. |
+| `RateLimited` (HTTP 429)         | Yes — honours `Retry-After` (capped at 60s), except the two verification creates. |
 | `InvalidRequest` (HTTP 400)      | No                                        |
 | `NotFound` (HTTP 404)            | No                                        |
 | `TokenExpired` (HTTP 401)        | No                                        |

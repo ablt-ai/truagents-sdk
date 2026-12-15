@@ -494,6 +494,17 @@ class TestVerification:
         assert api.call_count == 1
 
     @respx.mock
+    def test_create_does_not_retry_server_error(self):
+        respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
+        api = respx.post(f"{BASE_URL}/api/v1/verification/outbound").mock(
+            return_value=httpx.Response(500, json={"error": "server_error"})
+        )
+        with Client("cid", "sec", base_url=BASE_URL) as client:
+            with pytest.raises(errors.ServerError):
+                client.create_verification_outbound(_outbound_body())
+        assert api.call_count == 1
+
+    @respx.mock
     def test_list_retries_transport_errors(self):
         respx.post(f"{BASE_URL}/oauth/token").mock(return_value=httpx.Response(200, json=_token_body()))
         api = respx.get(f"{BASE_URL}/api/v1/verification/runs").mock(

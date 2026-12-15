@@ -285,14 +285,14 @@ class Client(_ClientBase):
         return self._call_resource_sync(
             "create_verification_outbound",
             lambda client: create_verification_outbound.sync_detailed(client=client, body=body),
-            retry_transport=False,
+            repeat_request=False,
         )
 
     def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
         return self._call_resource_sync(
             "create_verification_inbound",
             lambda client: create_verification_inbound.sync_detailed(client=client, body=body),
-            retry_transport=False,
+            repeat_request=False,
         )
 
     def list_verification_runs(self, **params: Any) -> VerificationRunList:
@@ -321,7 +321,7 @@ class Client(_ClientBase):
     def __exit__(self, *exc: Any) -> None:
         self.close()
 
-    def _call_resource_sync(self, method_name: str, invoke: Any, *, retry_transport: bool = True) -> Any:
+    def _call_resource_sync(self, method_name: str, invoke: Any, *, repeat_request: bool = True) -> Any:
         attempt = 0
         while True:
             attempt += 1
@@ -335,7 +335,7 @@ class Client(_ClientBase):
             except httpx.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
-                if not retry_transport or not self._retry.should_retry(err, attempt):
+                if not repeat_request or not self._retry.should_retry(err, attempt):
                     raise err from exc
                 time.sleep(self._retry.next_delay(err, attempt))
                 continue
@@ -345,7 +345,7 @@ class Client(_ClientBase):
                 return response.parsed
             err = errors.classify_http_error(self._to_httpx_response(response), "api")
             self._hooks.emit_error(err, snapshot)
-            if not self._retry.should_retry(err, attempt):
+            if not repeat_request or not self._retry.should_retry(err, attempt):
                 raise err
             time.sleep(self._retry.next_delay(err, attempt))
 
@@ -430,14 +430,14 @@ class AsyncClient(_ClientBase):
         return await self._call_resource_async(
             "create_verification_outbound",
             lambda client: create_verification_outbound.asyncio_detailed(client=client, body=body),
-            retry_transport=False,
+            repeat_request=False,
         )
 
     async def create_verification_inbound(self, body: VerificationInboundBody) -> VerificationAccepted:
         return await self._call_resource_async(
             "create_verification_inbound",
             lambda client: create_verification_inbound.asyncio_detailed(client=client, body=body),
-            retry_transport=False,
+            repeat_request=False,
         )
 
     async def list_verification_runs(self, **params: Any) -> VerificationRunList:
@@ -466,7 +466,7 @@ class AsyncClient(_ClientBase):
     async def __aexit__(self, *exc: Any) -> None:
         await self.aclose()
 
-    async def _call_resource_async(self, method_name: str, invoke: Any, *, retry_transport: bool = True) -> Any:
+    async def _call_resource_async(self, method_name: str, invoke: Any, *, repeat_request: bool = True) -> Any:
         attempt = 0
         while True:
             attempt += 1
@@ -480,7 +480,7 @@ class AsyncClient(_ClientBase):
             except httpx.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
-                if not retry_transport or not self._retry.should_retry(err, attempt):
+                if not repeat_request or not self._retry.should_retry(err, attempt):
                     raise err from exc
                 await asyncio.sleep(self._retry.next_delay(err, attempt))
                 continue
@@ -490,7 +490,7 @@ class AsyncClient(_ClientBase):
                 return response.parsed
             err = errors.classify_http_error(self._to_httpx_response(response), "api")
             self._hooks.emit_error(err, snapshot)
-            if not self._retry.should_retry(err, attempt):
+            if not repeat_request or not self._retry.should_retry(err, attempt):
                 raise err
             await asyncio.sleep(self._retry.next_delay(err, attempt))
 
