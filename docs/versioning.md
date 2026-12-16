@@ -6,8 +6,8 @@ and the guarantees you cannot rely on yet.
 
 ## The `0.x` phase — where we are today
 
-The Python SDK's next release is `0.4.0`. Semver treats the `0.x` range as
-pre-stable, and we treat it the same way.
+The Python SDK is in the `0.x` range. Semver treats that range as pre-stable,
+and we treat it the same way.
 
 - **Minor bumps (`0.1.0` -> `0.2.0`) may introduce breaking changes.** They will
   not do so silently.
@@ -20,6 +20,13 @@ pre-stable, and we treat it the same way.
     partners get one release of runway.
 - We do **not** backport fixes to older minors while at `0.x`. Upgrade to the
   latest minor to get security and behavioural fixes.
+
+### Breaking changes in `0.6.0`
+
+The package depends on `httpx2` instead of `httpx`. The generated client and
+the hand-written client share that stack, and `NetworkError.cause` is an
+`httpx2` transport error. `httpx` and `httpx2` can both be installed; their
+classes are not interchangeable.
 
 ### Breaking changes in `0.4.0`
 

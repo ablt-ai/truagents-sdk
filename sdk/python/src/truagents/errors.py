@@ -5,7 +5,7 @@ Two branches under a common `TruAgentsError` base:
 - `AuthError` — RFC 6749-style OAuth failures raised by TokenManager.
 - `APIError` — HTTP failures raised by resource methods on the client.
 
-`NetworkError` wraps transport-layer exceptions (`httpx.TransportError` etc.).
+`NetworkError` wraps transport-layer exceptions (`httpx2.TransportError` etc.).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from datetime import UTC
 from email.utils import parsedate_to_datetime
 from typing import Any, Literal
 
-import httpx
+import httpx2
 
 
 class TruAgentsError(Exception):
@@ -166,7 +166,7 @@ class ServerError(APIError):
 class NetworkError(TruAgentsError):
     """Raised when the transport layer fails to complete a request.
 
-    `cause` carries the underlying `httpx` transport exception. That exception
+    `cause` carries the underlying `httpx2` transport exception. That exception
     may reference the originating request including its POST body (which for
     the token endpoint contains `client_secret`). See `SECURITY.md` §
     "Serialization of exceptions" before serializing a `NetworkError`.
@@ -210,14 +210,14 @@ def _parse_retry_after(header_value: str | None) -> float:
     return max(target_ts - now, 0.0)
 
 
-def _decode_body(response: httpx.Response) -> str:
+def _decode_body(response: httpx2.Response) -> str:
     try:
         return response.text
     except UnicodeDecodeError:
         return response.content.decode(errors="replace")
 
 
-def _extract_oauth_error_fields(response: httpx.Response) -> tuple[str, str]:
+def _extract_oauth_error_fields(response: httpx2.Response) -> tuple[str, str]:
     try:
         body = response.json()
     except ValueError:
@@ -230,7 +230,7 @@ def _extract_oauth_error_fields(response: httpx.Response) -> tuple[str, str]:
     )
 
 
-def _extract_invalid_item_fields(response: httpx.Response) -> tuple[int, str] | None:
+def _extract_invalid_item_fields(response: httpx2.Response) -> tuple[int, str] | None:
     """Pull `item_index`/`item_error` from a 400 `invalid_item` body.
 
     Returns `None` when the body is not JSON, not `invalid_item`, or is missing
@@ -255,7 +255,7 @@ def _extract_invalid_item_fields(response: httpx.Response) -> tuple[int, str] | 
     return item_index, item_error
 
 
-def classify_http_error(response: httpx.Response, kind: Literal["oauth", "api"]) -> TruAgentsError:
+def classify_http_error(response: httpx2.Response, kind: Literal["oauth", "api"]) -> TruAgentsError:
     """Map an HTTP response to the appropriate SDK exception subclass."""
     status = response.status_code
     if kind == "oauth":

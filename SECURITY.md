@@ -38,7 +38,7 @@ We follow a **90-day coordinated disclosure timeline**:
 
 ## Serialization of Exceptions
 
-`NetworkError.cause` carries the underlying `httpx` transport exception. `httpx` binds the originating request — including POST body — to `TransportError` instances at raise time. For the OAuth token endpoint, that POST body contains `client_secret` as a form field.
+`NetworkError.cause` carries the underlying `httpx2` transport exception. `httpx2` binds the originating request — including POST body — to `TransportError` instances at raise time. For the OAuth token endpoint, that POST body contains `client_secret` as a form field.
 
 Do not serialize `NetworkError` to untrusted storage without scrubbing `cause.request.content` first. In particular:
 

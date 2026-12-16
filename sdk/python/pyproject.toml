@@ -22,7 +22,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "httpx>=0.28",
+  "httpx2>=2.13.1",
   "attrs>=25.0",
 ]
 
@@ -66,4 +66,4 @@ pythonVersion = "3.12"
 asyncio_mode = "auto"
 timeout = 300
 testpaths = ["tests"]
-addopts = "-vvv -rsfEx --tb=short"
+addopts = "-vvv -rsfEx --tb=short -p no:respx"

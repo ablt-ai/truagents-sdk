@@ -17,9 +17,9 @@ reviews:
   - "!LICENSE"
   path_instructions:
   - path: "sdk/python/src/**"
-    instructions: "Public Python SDK using httpx and hatchling. Check for OAuth token safety (no leakage via hooks or logs), async correctness (dual-lock TokenManager, sync vs async paths), a clean partner-facing API surface, and pickle round-trip preservation via __reduce__ on error subclasses. Do not review src/truagents/generated/."
+    instructions: "Public Python SDK using httpx2 and hatchling. Check for OAuth token safety (no leakage via hooks or logs), async correctness (dual-lock TokenManager, sync vs async paths), a clean partner-facing API surface, and pickle round-trip preservation via __reduce__ on error subclasses. Do not review src/truagents/generated/."
   - path: "sdk/python/tests/**"
-    instructions: "Unit tests use respx for httpx mocking and time-machine for the clock. Contract tests hit staging and skip cleanly without CLIENT_ID/CLIENT_SECRET repo secrets. Check behavior coverage, not implementation coupling. Do not flag tests that mock time or HTTP transport."
+    instructions: "Unit tests use respx for httpx2 mocking (httpx2.alias_httpx in tests/conftest.py, respx plugin disabled) and time-machine for the clock. Contract tests hit staging and skip cleanly without CLIENT_ID/CLIENT_SECRET repo secrets. Check behavior coverage, not implementation coupling. Do not flag tests that mock time or HTTP transport."
   - path: ".github/workflows/**"
     instructions: "GitHub Actions for a public-when-ready OSS Python SDK. Check for secret exposure in fork PRs (contract job has a same-repo guard), correct OIDC scoping on the release job (id-token: write only on the publish job), and pinning of third-party actions to commit SHAs."
   - path: "codegen/**"
