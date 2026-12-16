@@ -203,7 +203,7 @@ All SDK exceptions inherit from `truagents.errors.TruAgentsError`.
 | `NotFound`           | API endpoint returned 404.                         |
 | `RateLimited`        | API endpoint returned 429. Carries `retry_after`.  |
 | `ServerError`        | API endpoint returned 5xx.                         |
-| `NetworkError`       | Transport failure (DNS, connection reset, timeout). Wraps the underlying `httpx` exception. |
+| `NetworkError`       | Transport failure (DNS, connection reset, timeout). Wraps the underlying `httpx2` exception. |
 
 Every subclass carries a `code` class variable (e.g. `"INVALID_CLIENT"`) so
 you can log it without importing the class.

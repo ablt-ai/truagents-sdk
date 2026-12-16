@@ -34,7 +34,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-import httpx
+import httpx2
 
 from truagents import errors
 from truagents.observability import Hooks, Request, Response
@@ -65,8 +65,8 @@ class TokenManager:
         timeout: float = 30.0,
         refresh_threshold_seconds: float = DEFAULT_REFRESH_THRESHOLD_SECONDS,
         hooks: Hooks | None = None,
-        http_client: httpx.Client | None = None,
-        async_http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.Client | None = None,
+        async_http_client: httpx2.AsyncClient | None = None,
     ) -> None:
         self._client_id = client_id
         self._client_secret = client_secret
@@ -163,14 +163,14 @@ class TokenManager:
             return None
         return state.access_token
 
-    def _get_or_create_sync_client(self) -> httpx.Client:
+    def _get_or_create_sync_client(self) -> httpx2.Client:
         if self._http_client is None:
-            self._http_client = httpx.Client(timeout=self._timeout)
+            self._http_client = httpx2.Client(timeout=self._timeout)
         return self._http_client
 
-    def _get_or_create_async_client(self) -> httpx.AsyncClient:
+    def _get_or_create_async_client(self) -> httpx2.AsyncClient:
         if self._async_http_client is None:
-            self._async_http_client = httpx.AsyncClient(timeout=self._timeout)
+            self._async_http_client = httpx2.AsyncClient(timeout=self._timeout)
         return self._async_http_client
 
     def _build_form(self, kind: str, *, refresh_token: str = "") -> dict[str, str]:
@@ -212,7 +212,7 @@ class TokenManager:
         start = time.time()
         try:
             response = client.post(url, data=form, headers=headers, timeout=self._timeout)
-        except httpx.TransportError as exc:
+        except httpx2.TransportError as exc:
             err = errors.NetworkError(exc)
             self._hooks.emit_error(err, snapshot)
             raise err from exc
@@ -229,7 +229,7 @@ class TokenManager:
         start = time.time()
         try:
             response = await client.post(url, data=form, headers=headers, timeout=self._timeout)
-        except httpx.TransportError as exc:
+        except httpx2.TransportError as exc:
             err = errors.NetworkError(exc)
             self._hooks.emit_error(err, snapshot)
             raise err from exc
@@ -237,7 +237,7 @@ class TokenManager:
         self._emit_response_snapshot(response, elapsed_ms)
         return self._parse_or_raise(response, snapshot)
 
-    def _emit_response_snapshot(self, response: httpx.Response, elapsed_ms: float) -> None:
+    def _emit_response_snapshot(self, response: httpx2.Response, elapsed_ms: float) -> None:
         self._hooks.emit_response(
             Response(
                 status_code=response.status_code,
@@ -247,7 +247,7 @@ class TokenManager:
             elapsed_ms,
         )
 
-    def _parse_or_raise(self, response: httpx.Response, snapshot: Request) -> dict:
+    def _parse_or_raise(self, response: httpx2.Response, snapshot: Request) -> dict:
         if response.status_code != 200:
             err = errors.classify_http_error(response, "oauth")
             self._hooks.emit_error(err, snapshot)

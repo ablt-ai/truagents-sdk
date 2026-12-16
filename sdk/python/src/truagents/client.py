@@ -22,7 +22,7 @@ import time
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-import httpx
+import httpx2
 
 from truagents import errors
 from truagents.__version__ import __version__
@@ -161,7 +161,7 @@ class _ClientBase:
                 token=client_token,
                 prefix="",
                 auth_header_name=_CLIENT_TOKEN_HEADER,
-                timeout=httpx.Timeout(timeout),
+                timeout=httpx2.Timeout(timeout),
                 headers={"User-Agent": self.user_agent},
             )
             return
@@ -175,7 +175,7 @@ class _ClientBase:
         self._authenticated = AuthenticatedClient(
             base_url=self._base_url,
             token="",
-            timeout=httpx.Timeout(timeout),
+            timeout=httpx2.Timeout(timeout),
             headers={"User-Agent": self.user_agent},
         )
 
@@ -205,8 +205,8 @@ class _ClientBase:
             elapsed_ms,
         )
 
-    def _to_httpx_response(self, response: Any) -> httpx.Response:
-        return httpx.Response(
+    def _to_httpx_response(self, response: Any) -> httpx2.Response:
+        return httpx2.Response(
             status_code=int(response.status_code),
             headers=dict(response.headers),
             content=response.content,
@@ -332,7 +332,7 @@ class Client(_ClientBase):
             start = time.time()
             try:
                 response = invoke(self._authenticated)
-            except httpx.TransportError as exc:
+            except httpx2.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
                 if not repeat_request or not self._retry.should_retry(err, attempt):
@@ -477,7 +477,7 @@ class AsyncClient(_ClientBase):
             start = time.time()
             try:
                 response = await invoke(self._authenticated)
-            except httpx.TransportError as exc:
+            except httpx2.TransportError as exc:
                 err = errors.NetworkError(exc)
                 self._hooks.emit_error(err, snapshot)
                 if not repeat_request or not self._retry.should_retry(err, attempt):
