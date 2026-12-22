@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Required, TypedDict
 from uuid import UUID
 
 import httpx2
@@ -28,6 +28,13 @@ from truagents import errors
 from truagents.__version__ import __version__
 from truagents.auth import TokenManager
 from truagents.generated import AuthenticatedClient
+from truagents.generated.api.campaign_runs import (
+    create_campaign_trigger,
+    get_campaign_run,
+    launch_campaign_run,
+    list_campaign_runs,
+)
+from truagents.generated.api.contacts import upsert_contacts
 from truagents.generated.api.email_unsubscribe import (
     add_email_unsubscribes,
     list_email_unsubscribes,
@@ -54,6 +61,16 @@ from truagents.observability import Hooks, Request, Response
 from truagents.retry import DEFAULT_RETRY_POLICY, RetryPolicy
 
 if TYPE_CHECKING:  # pragma: no cover
+    from truagents.generated.models import (
+        CampaignLaunchImmediateRequest,
+        CampaignLaunchResponse,
+        CampaignLaunchScheduleRequest,
+        CampaignRunList,
+        CampaignRunMetadata,
+        CampaignTriggerResponse,
+        ContactsBatchRequest,
+        ContactsBatchResponse,
+    )
     from truagents.generated.models.email_unsubscribe_batch_request import (
         EmailUnsubscribeBatchRequest,
     )
@@ -106,6 +123,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from truagents.generated.models.verification_run_running import VerificationRunRunning
     from truagents.generated.models.verification_run_success import VerificationRunSuccess
 
+    CampaignLaunchBody = CampaignLaunchImmediateRequest | CampaignLaunchScheduleRequest
     VerificationOutboundBody = (
         VerificationOutboundRequestType0
         | VerificationOutboundRequestType1
@@ -119,6 +137,18 @@ if TYPE_CHECKING:  # pragma: no cover
         | VerificationInboundRequestType3
     )
     VerificationRun = VerificationRunPending | VerificationRunRunning | VerificationRunFailed | VerificationRunSuccess
+
+
+class CampaignRunAddRequest(TypedDict, total=False):
+    """Supply email or phone. The generator treats this anyOf body as raw JSON."""
+
+    campaign_id: Required[str]
+    email: str
+    phone: str
+    name: str
+    timezone: str
+    data: dict[str, Any]
+    org_slug: str
 
 
 USER_AGENT_TEMPLATE = "TruAgents-Python-SDK/{version}"
@@ -281,6 +311,39 @@ class Client(_ClientBase):
             lambda client: remove_phone_unsubscribes.sync_detailed(client=client, body=batch),
         )
 
+    def upsert_contacts(self, batch: ContactsBatchRequest) -> ContactsBatchResponse:
+        return self._call_resource_sync(
+            "upsert_contacts",
+            lambda client: upsert_contacts.sync_detailed(client=client, body=batch),
+            repeat_request=False,
+        )
+
+    def create_campaign_trigger(self, body: CampaignRunAddRequest) -> CampaignTriggerResponse:
+        return self._call_resource_sync(
+            "create_campaign_trigger",
+            lambda client: create_campaign_trigger.sync_detailed(client=client, body=body),
+            repeat_request=False,
+        )
+
+    def launch_campaign_run(self, body: CampaignLaunchBody) -> CampaignLaunchResponse:
+        return self._call_resource_sync(
+            "launch_campaign_run",
+            lambda client: launch_campaign_run.sync_detailed(client=client, body=body),
+            repeat_request=False,
+        )
+
+    def list_campaign_runs(self, **params: Any) -> CampaignRunList:
+        return self._call_resource_sync(
+            "list_campaign_runs",
+            lambda client: list_campaign_runs.sync_detailed(client=client, **params),
+        )
+
+    def get_campaign_run(self, run_id: str, **params: Any) -> CampaignRunMetadata:
+        return self._call_resource_sync(
+            "get_campaign_run",
+            lambda client: get_campaign_run.sync_detailed(run_id, client=client, **params),
+        )
+
     def create_verification_outbound(self, body: VerificationOutboundBody) -> VerificationAccepted:
         return self._call_resource_sync(
             "create_verification_outbound",
@@ -424,6 +487,39 @@ class AsyncClient(_ClientBase):
         return await self._call_resource_async(
             "remove_voice_unsubscribes",
             lambda client: remove_phone_unsubscribes.asyncio_detailed(client=client, body=batch),
+        )
+
+    async def upsert_contacts(self, batch: ContactsBatchRequest) -> ContactsBatchResponse:
+        return await self._call_resource_async(
+            "upsert_contacts",
+            lambda client: upsert_contacts.asyncio_detailed(client=client, body=batch),
+            repeat_request=False,
+        )
+
+    async def create_campaign_trigger(self, body: CampaignRunAddRequest) -> CampaignTriggerResponse:
+        return await self._call_resource_async(
+            "create_campaign_trigger",
+            lambda client: create_campaign_trigger.asyncio_detailed(client=client, body=body),
+            repeat_request=False,
+        )
+
+    async def launch_campaign_run(self, body: CampaignLaunchBody) -> CampaignLaunchResponse:
+        return await self._call_resource_async(
+            "launch_campaign_run",
+            lambda client: launch_campaign_run.asyncio_detailed(client=client, body=body),
+            repeat_request=False,
+        )
+
+    async def list_campaign_runs(self, **params: Any) -> CampaignRunList:
+        return await self._call_resource_async(
+            "list_campaign_runs",
+            lambda client: list_campaign_runs.asyncio_detailed(client=client, **params),
+        )
+
+    async def get_campaign_run(self, run_id: str, **params: Any) -> CampaignRunMetadata:
+        return await self._call_resource_async(
+            "get_campaign_run",
+            lambda client: get_campaign_run.asyncio_detailed(run_id, client=client, **params),
         )
 
     async def create_verification_outbound(self, body: VerificationOutboundBody) -> VerificationAccepted:

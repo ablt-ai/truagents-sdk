@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -7,7 +10,20 @@ import pytest
 import respx
 
 from truagents import errors
-from truagents.client import AsyncClient, Client
+from truagents.client import AsyncClient, CampaignRunAddRequest, Client
+from truagents.generated.models import (
+    CampaignLaunchImmediateRequest,
+    CampaignLaunchImmediateRequestType,
+    CampaignLaunchResponse,
+    CampaignLaunchScheduleRequest,
+    CampaignLaunchScheduleRequestType,
+    CampaignRunList,
+    CampaignRunMetadata,
+    CampaignTriggerResponse,
+    ContactItem,
+    ContactsBatchRequest,
+    ContactsBatchResponse,
+)
 from truagents.generated.models.email_unsubscribe_batch_request import (
     EmailUnsubscribeBatchRequest,
 )
@@ -29,6 +45,7 @@ from truagents.generated.models.verification_outbound_request_type_0 import Veri
 from truagents.generated.models.verification_outbound_request_type_0_channel import (
     VerificationOutboundRequestType0Channel,
 )
+from truagents.generated.types import UNSET
 from truagents.observability import Hooks, Request, Response
 from truagents.retry import DEFAULT_RETRY_POLICY, RetryPolicy
 
@@ -518,6 +535,160 @@ class TestVerification:
                 result = client.list_verification_runs()
         assert api.call_count == 2
         assert result.runs == []
+
+
+_CONTACTS_URL = f"{BASE_URL}/api/v1/contacts/add"
+_RUNS_URL = f"{BASE_URL}/api/v1/campaigns/runs"
+_CAMPAIGN_RUN = {
+    "id": "run_example",
+    "type": "trigger",
+    "channel": "email",
+    "status": "scheduled",
+    "campaign_id": None,
+    "send_at": None,
+    "created_at": "2026-03-01T15:04:05Z",
+    "contact_count": 1,
+}
+_TRIGGER = CampaignRunAddRequest(campaign_id="welcome", email="avery@example.com", org_slug="west")
+_BATCH = ContactsBatchRequest(
+    items=[ContactItem(phone="+15551234567"), ContactItem(email="avery@example.com", phone="+15551234568")],
+    org_slug="west",
+)
+_Call = Callable[..., Awaitable[Any]]
+
+
+class TestContactsAndCampaigns:
+    @pytest.fixture(params=["sync", "async"])
+    async def call(self, request: pytest.FixtureRequest) -> AsyncIterator[_Call]:
+        async def invoke(method: str, *args: Any, **kwargs: Any) -> Any:
+            result = getattr(client, method)(*args, **kwargs)
+            return await result if isinstance(client, AsyncClient) else result
+
+        with respx.mock, patch("truagents.client.time.sleep"), patch("truagents.client.asyncio.sleep"):
+            if request.param == "sync":
+                respx.post(f"{BASE_URL}/oauth/token").respond(200, json=_token_body())
+                with Client("cid", "sec", base_url=BASE_URL) as client:
+                    yield invoke
+                header, value, absent = "Authorization", "Bearer AT-1", "Token"
+            else:
+                async with AsyncClient(client_token="tru_ct_test", base_url=BASE_URL) as client:
+                    yield invoke
+                header, value, absent = "Token", "tru_ct_test", "Authorization"
+            for exchange in respx.calls:
+                if exchange.request.url.path.startswith("/api/"):
+                    assert exchange.request.headers[header] == value
+                    assert absent not in exchange.request.headers
+
+    async def test_upsert_contacts(self, call: _Call) -> None:
+        conflict = {"email": "avery@example.com", "phone": "+15551234568"}
+        skipped = {
+            "contact": conflict,
+            "reason": "conflict",
+            "conflicting_contacts": {"email_match": {"id": "contact_a"}},
+        }
+        api = respx.post(_CONTACTS_URL).respond(
+            200, json={"error": "", "processed_count": 1, "skipped_count": 1, "skipped": [skipped]}
+        )
+        result = await call("upsert_contacts", _BATCH)
+        req = api.calls[0].request
+        assert not req.url.query
+        assert json.loads(req.content) == {"org_slug": "west", "items": [{"phone": "+15551234567"}, conflict]}
+        assert isinstance(result, ContactsBatchResponse)
+        assert (result.error, result.processed_count, result.skipped_count) == ("", 1, 1)
+        assert result.skipped[0].to_dict() == skipped
+
+    async def test_trigger(self, call: _Call) -> None:
+        api = respx.post(f"{_RUNS_URL}/trigger").respond(200, json={"id": "run_example", "status": "scheduled"})
+        result = await call("create_campaign_trigger", _TRIGGER)
+        req = api.calls[0].request
+        assert not req.url.query
+        assert json.loads(req.content) == {"campaign_id": "welcome", "email": "avery@example.com", "org_slug": "west"}
+        assert result == CampaignTriggerResponse(id="run_example", status="scheduled")
+
+    @pytest.mark.parametrize("kind", ["run", "test_run", "schedule"])
+    async def test_launch(self, call: _Call, kind: str) -> None:
+        api = respx.post(f"{_RUNS_URL}/add").respond(200, json={"id": "run_example", "status": "rag"})
+        fields = {"campaign_id": "welcome", "org_slug": "west", "segment_id": "segment_a"}
+        expected = {**fields, "type": kind}
+        if kind == "schedule":
+            expected["send_at"] = "2099-06-01T09:00:00Z"
+            body = CampaignLaunchScheduleRequest(
+                **fields, type_=CampaignLaunchScheduleRequestType.SCHEDULE, send_at=expected["send_at"]
+            )
+        else:
+            body = CampaignLaunchImmediateRequest(**fields, type_=CampaignLaunchImmediateRequestType(kind))
+        result = await call("launch_campaign_run", body)
+        req = api.calls[0].request
+        assert not req.url.query
+        assert json.loads(req.content) == expected
+        assert result == CampaignLaunchResponse(id="run_example", status="rag")
+
+    @pytest.mark.parametrize(
+        ("method", "url", "body"),
+        [
+            ("upsert_contacts", _CONTACTS_URL, _BATCH),
+            ("create_campaign_trigger", f"{_RUNS_URL}/trigger", _TRIGGER),
+            (
+                "launch_campaign_run",
+                f"{_RUNS_URL}/add",
+                CampaignLaunchImmediateRequest(campaign_id="welcome", type_=CampaignLaunchImmediateRequestType.RUN),
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("failure", "error"),
+        [
+            (httpx.ReadTimeout("timeout"), errors.NetworkError),
+            (httpx.Response(400, json={"error": "invalid_request"}), errors.InvalidRequest),
+            (httpx.Response(429, json={"error": "rate_limited"}), errors.RateLimited),
+            (httpx.Response(500, json={"error": "server_error"}), errors.ServerError),
+        ],
+    )
+    async def test_write_never_replayed(
+        self, call: _Call, method: str, url: str, body: Any, failure: httpx.Response | Exception, error: type[Exception]
+    ) -> None:
+        api = respx.post(url).mock(side_effect=[failure])
+        with pytest.raises(error):
+            await call(method, body)
+        assert api.call_count == 1
+
+    async def test_list_retries_and_paginates_explicitly(self, call: _Call) -> None:
+        api = respx.get(_RUNS_URL).mock(
+            side_effect=[
+                httpx.ConnectError("reset"),
+                httpx.Response(200, json={"runs": [_CAMPAIGN_RUN], "next_cursor": "page+2"}),
+                httpx.Response(200, json={"runs": []}),
+            ]
+        )
+        first = await call("list_campaign_runs", org_slug="west", limit=1)
+        assert api.call_count == 2
+        assert isinstance(first, CampaignRunList)
+        assert first.runs[0].id == "run_example"
+        assert first.next_cursor == "page+2"
+        last = await call("list_campaign_runs", org_slug="west", limit=1, cursor=first.next_cursor)
+        assert last.next_cursor is UNSET
+        params = {"org_slug": "west", "limit": "1"}
+        assert [dict(c.request.url.params) for c in api.calls] == [params, params, {**params, "cursor": "page+2"}]
+        assert all(not c.request.content for c in api.calls)
+
+    async def test_detail_retries_and_preserves_opaque_id(self, call: _Call) -> None:
+        api = respx.get(f"{_RUNS_URL}/run_example").mock(
+            side_effect=[httpx.Response(500, json={"error": "server_error"}), httpx.Response(200, json=_CAMPAIGN_RUN)]
+        )
+        run = await call("get_campaign_run", "run_example", org_slug="west")
+        assert isinstance(run, CampaignRunMetadata)
+        assert run.id == "run_example" and run.contact_count == 1
+        assert run.campaign_id is None and run.send_at is None
+        assert api.call_count == 2
+        for exchange in api.calls:
+            assert dict(exchange.request.url.params) == {"org_slug": "west"}
+            assert not exchange.request.content
+
+    async def test_missing_run(self, call: _Call) -> None:
+        api = respx.get(f"{_RUNS_URL}/missing").respond(404, json={"error": "not found"})
+        with pytest.raises(errors.NotFound):
+            await call("get_campaign_run", "missing")
+        assert api.call_count == 1
 
 
 class TestClientToken:
