@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING, Any, Required, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict
 from uuid import UUID
 
 import httpx2
@@ -139,10 +139,13 @@ if TYPE_CHECKING:  # pragma: no cover
     VerificationRun = VerificationRunPending | VerificationRunRunning | VerificationRunFailed | VerificationRunSuccess
 
 
-class CampaignRunAddRequest(TypedDict, total=False):
+class _CampaignRunRequiredFields(TypedDict):
+    campaign_id: str
+
+
+class CampaignRunAddRequest(_CampaignRunRequiredFields, total=False):
     """Supply email or phone. The generator treats this anyOf body as raw JSON."""
 
-    campaign_id: Required[str]
     email: str
     phone: str
     name: str

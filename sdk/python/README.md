@@ -139,11 +139,10 @@ A successful batch can still contain skipped contacts. Inspect each entry's
 
 **Triggers and launches create real runs.** To trigger a campaign for one
 contact, pass a dictionary with `campaign_id` and an email or phone number.
-`CampaignRunAddRequest` is a `TypedDict` from `truagents.client`.
+`CampaignRunAddRequest` is a `TypedDict`.
 
 ```python
-from truagents import Client
-from truagents.client import CampaignRunAddRequest
+from truagents import CampaignRunAddRequest, Client
 
 with Client(client_id="...", client_secret="...") as client:
     trigger = client.create_campaign_trigger(CampaignRunAddRequest(
@@ -243,6 +242,10 @@ client = Client(client_id="...", client_secret="...", retry=policy)
 
 `Hooks` fire around every HTTP call (token endpoint and API endpoint alike).
 Broken hooks never break an SDK call — they are logged and swallowed.
+
+**Do not log raw response bodies.** Hooks receive API resource responses
+without redaction. Skipped contacts can include email addresses, phone
+numbers, custom attributes and conflict details.
 
 ```python
 from truagents import Client, Hooks, Request, Response

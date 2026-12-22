@@ -9,8 +9,7 @@ import httpx
 import pytest
 import respx
 
-from truagents import errors
-from truagents.client import AsyncClient, CampaignRunAddRequest, Client
+from truagents import AsyncClient, CampaignRunAddRequest, Client, errors
 from truagents.generated.models import (
     CampaignLaunchImmediateRequest,
     CampaignLaunchImmediateRequestType,
@@ -558,6 +557,9 @@ _Call = Callable[..., Awaitable[Any]]
 
 
 class TestContactsAndCampaigns:
+    def test_trigger_request_required_keys(self) -> None:
+        assert CampaignRunAddRequest.__required_keys__ == {"campaign_id"}
+
     @pytest.fixture(params=["sync", "async"])
     async def call(self, request: pytest.FixtureRequest) -> AsyncIterator[_Call]:
         async def invoke(method: str, *args: Any, **kwargs: Any) -> Any:
