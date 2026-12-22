@@ -107,6 +107,72 @@ auto-remedied.** It signals that your credentials were revoked externally and
 you need to investigate. This is a deliberate design decision — silently
 re-minting on 401 would mask real revocations.
 
+## Contacts and campaign runs
+
+Both `Client` and `AsyncClient` support these five methods. Pass `org_slug`
+on the request body for writes and as a keyword argument for reads. Omit it
+for the credential's default organization.
+
+```python
+from truagents import Client
+from truagents.generated.models import ContactItem, ContactsBatchRequest
+from truagents.generated.types import UNSET
+
+with Client(client_id="...", client_secret="...") as client:
+    result = client.upsert_contacts(ContactsBatchRequest(
+        org_slug="west", items=[ContactItem(phone="+15551234567")]
+    ))
+    print(result.processed_count, result.skipped_count)
+    for skipped in result.skipped:
+        print(skipped.reason)
+
+    page = client.list_campaign_runs(org_slug="west", limit=20)
+    if page.runs:
+        run = client.get_campaign_run(page.runs[0].id, org_slug="west")
+    if page.next_cursor is not UNSET:
+        next_page = client.list_campaign_runs(org_slug="west", limit=20, cursor=page.next_cursor)
+```
+
+A successful batch can still contain skipped contacts. Inspect each entry's
+`contact`, `reason` and `conflicting_contacts`. Run IDs are opaque strings;
+`campaign_id` and `send_at` can be `None`. Each list call returns one page.
+
+**Triggers and launches create real runs.** To trigger a campaign for one
+contact, pass a dictionary with `campaign_id` and an email or phone number.
+`CampaignRunAddRequest` is a `TypedDict`.
+
+```python
+from truagents import CampaignRunAddRequest, Client
+
+with Client(client_id="...", client_secret="...") as client:
+    trigger = client.create_campaign_trigger(CampaignRunAddRequest(
+        campaign_id="welcome", email="avery@example.com", org_slug="west"
+    ))
+```
+
+To launch a campaign, choose one of the following bodies. Omit `send_at`
+for `RUN` and `TEST_RUN`. For `SCHEDULE`, supply a future time ending in
+`Z`. The API reads it as the organization's local clock time, not UTC;
+do not convert it before sending.
+
+```python
+from truagents import Client
+from truagents.generated.models import (
+    CampaignLaunchImmediateRequest, CampaignLaunchImmediateRequestType,
+    CampaignLaunchScheduleRequest, CampaignLaunchScheduleRequestType,
+)
+
+immediate = CampaignLaunchImmediateRequest(
+    campaign_id="welcome", type_=CampaignLaunchImmediateRequestType.TEST_RUN,
+)
+scheduled = CampaignLaunchScheduleRequest(
+    campaign_id="welcome", type_=CampaignLaunchScheduleRequestType.SCHEDULE,
+    send_at="2099-06-01T09:00:00Z",
+)
+with Client(client_id="...", client_secret="...") as client:
+    launch = client.launch_campaign_run(scheduled)
+```
+
 ## Verification
 
 Create a run, then read it. `202` returns only the run id and `status`
@@ -146,13 +212,19 @@ returns run metadata. The same four methods exist on `AsyncClient`.
 
 ## Retries + rate limiting
 
-Every request goes through a shared `RetryPolicy`:
+`upsert_contacts`, `create_campaign_trigger`, `launch_campaign_run` and both
+verification creates **never retry automatically**. If the outcome is unclear,
+check the contacts or runs before resubmitting. A repeated upsert can change
+counts and skipped entries; a repeated trigger, launch or verification create
+can start another run.
+
+For other requests, including campaign reads, the shared `RetryPolicy` applies:
 
 | Failure                          | Retry?                                    |
 |----------------------------------|-------------------------------------------|
-| `NetworkError`                   | Yes, except the two verification creates. A repeated create is a new run. |
-| `ServerError` (5xx)              | Yes, except the two verification creates. |
-| `RateLimited` (HTTP 429)         | Yes — honours `Retry-After` (capped at 60s), except the two verification creates. |
+| `NetworkError`                   | Yes                                       |
+| `ServerError` (5xx)              | Yes                                       |
+| `RateLimited` (HTTP 429)         | Yes — honours `Retry-After` (capped at 60s). |
 | `InvalidRequest` (HTTP 400)      | No                                        |
 | `NotFound` (HTTP 404)            | No                                        |
 | `TokenExpired` (HTTP 401)        | No                                        |
@@ -170,6 +242,10 @@ client = Client(client_id="...", client_secret="...", retry=policy)
 
 `Hooks` fire around every HTTP call (token endpoint and API endpoint alike).
 Broken hooks never break an SDK call — they are logged and swallowed.
+
+**Do not log raw response bodies.** Hooks receive API resource responses
+without redaction. Skipped contacts can include email addresses, phone
+numbers, custom attributes and conflict details.
 
 ```python
 from truagents import Client, Hooks, Request, Response
