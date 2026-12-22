@@ -1,5 +1,36 @@
 """Contains all the data models used in inputs/outputs"""
 
+from .campaign_launch_immediate_request import CampaignLaunchImmediateRequest
+from .campaign_launch_immediate_request_type import CampaignLaunchImmediateRequestType
+from .campaign_launch_response import CampaignLaunchResponse
+from .campaign_launch_schedule_request import CampaignLaunchScheduleRequest
+from .campaign_launch_schedule_request_type import CampaignLaunchScheduleRequestType
+from .campaign_run_list import CampaignRunList
+from .campaign_run_metadata import CampaignRunMetadata
+from .campaign_run_metadata_channel import CampaignRunMetadataChannel
+from .campaign_run_metadata_status import CampaignRunMetadataStatus
+from .campaign_run_metadata_type import CampaignRunMetadataType
+from .campaign_trigger_response import CampaignTriggerResponse
+from .contact_item import ContactItem
+from .contact_item_data import ContactItemData
+from .contacts_batch_request import ContactsBatchRequest
+from .contacts_batch_response import ContactsBatchResponse
+from .contacts_skipped_contact import ContactsSkippedContact
+from .contacts_skipped_contact_conflicting_contacts import (
+    ContactsSkippedContactConflictingContacts,
+)
+from .contacts_skipped_contact_conflicting_contacts_batch_email_duplicate_type_0 import (
+    ContactsSkippedContactConflictingContactsBatchEmailDuplicateType0,
+)
+from .contacts_skipped_contact_conflicting_contacts_batch_phone_duplicate_type_0 import (
+    ContactsSkippedContactConflictingContactsBatchPhoneDuplicateType0,
+)
+from .contacts_skipped_contact_conflicting_contacts_email_match_type_0 import (
+    ContactsSkippedContactConflictingContactsEmailMatchType0,
+)
+from .contacts_skipped_contact_conflicting_contacts_phone_match_type_0 import (
+    ContactsSkippedContactConflictingContactsPhoneMatchType0,
+)
 from .create_verification_inbound_response_400 import (
     CreateVerificationInboundResponse400,
 )
@@ -95,6 +126,7 @@ from .o_auth_refresh_token_request import OAuthRefreshTokenRequest
 from .o_auth_refresh_token_request_grant_type import OAuthRefreshTokenRequestGrantType
 from .o_auth_token_response import OAuthTokenResponse
 from .o_auth_token_response_token_type import OAuthTokenResponseTokenType
+from .partner_error_response import PartnerErrorResponse
 from .phone_unsubscribe_batch_request import PhoneUnsubscribeBatchRequest
 from .phone_unsubscribe_batch_response import PhoneUnsubscribeBatchResponse
 from .phone_unsubscribe_item import PhoneUnsubscribeItem
@@ -184,6 +216,27 @@ from .verification_success_result import VerificationSuccessResult
 from .verification_success_result_status import VerificationSuccessResultStatus
 
 __all__ = (
+    "CampaignLaunchImmediateRequest",
+    "CampaignLaunchImmediateRequestType",
+    "CampaignLaunchResponse",
+    "CampaignLaunchScheduleRequest",
+    "CampaignLaunchScheduleRequestType",
+    "CampaignRunList",
+    "CampaignRunMetadata",
+    "CampaignRunMetadataChannel",
+    "CampaignRunMetadataStatus",
+    "CampaignRunMetadataType",
+    "CampaignTriggerResponse",
+    "ContactItem",
+    "ContactItemData",
+    "ContactsBatchRequest",
+    "ContactsBatchResponse",
+    "ContactsSkippedContact",
+    "ContactsSkippedContactConflictingContacts",
+    "ContactsSkippedContactConflictingContactsBatchEmailDuplicateType0",
+    "ContactsSkippedContactConflictingContactsBatchPhoneDuplicateType0",
+    "ContactsSkippedContactConflictingContactsEmailMatchType0",
+    "ContactsSkippedContactConflictingContactsPhoneMatchType0",
     "CreateVerificationInboundResponse400",
     "CreateVerificationInboundResponse400Error",
     "CreateVerificationInboundResponse401",
@@ -237,6 +290,7 @@ __all__ = (
     "OAuthRefreshTokenRequestGrantType",
     "OAuthTokenResponse",
     "OAuthTokenResponseTokenType",
+    "PartnerErrorResponse",
     "PhoneUnsubscribeBatchRequest",
     "PhoneUnsubscribeBatchResponse",
     "PhoneUnsubscribeItem",
